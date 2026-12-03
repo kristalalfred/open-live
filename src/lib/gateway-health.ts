@@ -40,6 +40,7 @@ export interface GatewayApi {
   deviceCount?: number;
   streamingCount?: number;
   inputs?: GatewayInputStatus[];
+  acceptsInputs?: boolean;
   createdAt: string;
   updatedAt: string;
 }

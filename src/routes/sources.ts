@@ -16,7 +16,7 @@ import { getWhipIngestState } from '../services/whip-ingest-state.js';
 import { srtCapabilitiesFor } from '../services/strom-capabilities.js';
 import { resolveSrtConnect, type SrtStromInfo } from '../lib/srt-connect.js';
 import { config } from '../config.js';
-import { contributionVenue, providerFor } from '../contribution/index.js';
+import { addVenueInput, ContributionError, contributionVenue, providerFor } from '../contribution/index.js';
 import { StromClient } from '../lib/strom.js';
 import { getStromToken } from '../lib/strom-token.js';
 import { discoverAudioStreams } from '../services/audio-stream-discovery.js';
@@ -146,6 +146,11 @@ const SourceInput = z.object({
 }).superRefine((data, ctx) => {
   validateSourceAddress(data.streamType, data.address, ctx);
   validateSourceAuth(data.streamType, data.auth, ctx);
+});
+
+const VenueInputBody = z.object({
+  name: z.string().trim().min(1).max(256),
+  latency: z.number().int().min(20).max(8000).optional(),
 });
 
 const SourcePatch = z.object({
@@ -293,6 +298,8 @@ function toApi(doc: SourceDoc, strom?: SrtStromInfo) {
     // plaintext passphrases pass through decryption unchanged.
     address: maskSrtPassphrase(decryptAddressPassphrase(rest.address)),
   };
+  const ingest = providerFor(doc).ingest(doc);
+  if (ingest) api['ingest'] = ingest;
   // Read-only, derived dial-in address for SRT/EFP sources, the same shape as
   // on SRT outputs (lib/srt-connect.ts): where the outside party sends to.
   // For a relay address (`srt+relay://<id>[@<relay>]`) that is that relay's public
@@ -435,6 +442,17 @@ const sourcesRoutes: FastifyPluginAsync = async (fastify) => {
     });
     if (!result.ok) return reply.status(result.statusCode).send(srtWriteErrorBody(result));
     return reply.status(201).send(toApi(result.value, await srtCapabilitiesFor([result.value.address])));
+  });
+
+  fastify.post<{ Params: { id: string } }>('/api/v1/gateways/:id/inputs', async (req, reply) => {
+    const body = VenueInputBody.parse(req.body);
+    try {
+      const doc = await addVenueInput(req.params.id, body, req.log);
+      return reply.status(201).send(toApi(doc));
+    } catch (err) {
+      if (err instanceof ContributionError) return reply.status(err.statusCode).send({ error: err.message, statusCode: err.statusCode });
+      throw err;
+    }
   });
 
   // Get a source
@@ -721,7 +739,8 @@ const sourcesRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.delete<{ Params: { id: string } }>('/api/v1/sources/:id', async (req, reply) => {
     try {
       const doc = await getSourcesDb().get(req.params.id);
-      const owned = providerOwned(doc);
+      const provider = providerFor(doc);
+      const owned = provider.removeInput ? null : providerOwned(doc);
       if (owned) return reply.status(owned.statusCode).send(owned);
 
       // Block deletion if source is used by an active/activating production
@@ -735,6 +754,15 @@ const sourcesRoutes: FastifyPluginAsync = async (fastify) => {
       if (activeProductions.docs.length > 0) {
         const prod = activeProductions.docs[0] as unknown as Pick<ProductionDoc, '_id' | 'name'>;
         return reply.status(409).send({ error: `Source is in use by active production "${prod.name}"` });
+      }
+
+      if (provider.removeInput) {
+        try {
+          await provider.removeInput(doc, req.log);
+        } catch (err) {
+          if (err instanceof ContributionError) return reply.status(err.statusCode).send({ error: err.message, statusCode: err.statusCode });
+          throw err;
+        }
       }
 
       // Remove references from every production that is not on air — `inactive`
@@ -761,7 +789,8 @@ const sourcesRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      await getSourcesDb().destroy(doc._id, doc._rev!);
+      const current = provider.removeInput ? await getSourcesDb().get(doc._id).catch(() => null) : doc;
+      if (current) await getSourcesDb().destroy(current._id, current._rev!);
       return reply.status(204).send();
     } catch (err: unknown) {
       if (err && typeof err === 'object' && 'statusCode' in err && (err as { statusCode: number }).statusCode === 404) {

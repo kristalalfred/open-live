@@ -2,9 +2,10 @@ import { createHash } from 'crypto';
 import type { GatewayHealth, GatewayInputStatus } from '../../db/types.js';
 import { srtUrl } from '../../lib/url-validation.js';
 import type { FeedHealth, FeedHealthState, FeedLink, Venue } from '../types.js';
-import type { ConnectNode, ConnectSocket, ConnectStream, ConnectStreamStatus } from './client.js';
+import type { ConnectNode, ConnectSocket, ConnectStream, ConnectStreamSpec, ConnectStreamStatus } from './client.js';
 
 export const CONNECT_PROVIDER_ID = 'connect';
+export const CONNECT_DESTINATION_ID = 'openlive';
 
 const MAX_SOURCE_ID_LENGTH = 128;
 const MIN_LATENCY_MS = 20;
@@ -30,6 +31,7 @@ export interface ConnectFeed {
   paths: number;
   address: string | null;
   addressProblem: string | null;
+  ingest: string | null;
   latency: number | undefined;
   status: string | null;
   active: boolean;
@@ -128,6 +130,7 @@ export function deriveFeeds(snapshot: ConnectSnapshot): ConnectFeed[] {
         paths: destination.paths,
         address,
         addressProblem,
+        ingest: streamStatus?.ingress?.url ?? null,
         latency,
         status,
         active: status !== null && ACTIVE_STATUSES.has(status),
@@ -183,8 +186,14 @@ export function deriveVenues(
   feeds: ConnectFeed[],
   synced: ReadonlySet<string>,
   sightings: ReadonlyMap<string, NodeSighting>,
+  deliveryNode?: string,
 ): Venue[] {
   const byNode = new Map<string, ConnectFeed[]>();
+  if (deliveryNode && snapshot.nodes) {
+    for (const node of snapshot.nodes.keys()) {
+      if (node !== deliveryNode) byNode.set(node, []);
+    }
+  }
   for (const feed of feeds) {
     if (!feed.sourceNode) continue;
     byNode.set(feed.sourceNode, [...(byNode.get(feed.sourceNode) ?? []), feed]);
@@ -192,6 +201,7 @@ export function deriveVenues(
   return [...byNode.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([node, nodeFeeds]) => ({
     id: connectVenueId(node),
     name: node,
+    acceptsInputs: deliveryNode !== undefined && node !== deliveryNode,
     health: snapshot.nodes ? nodeHealth(snapshot.nodes.get(node)) : 'unknown',
     lastSeenAt: sightings.get(node)?.lastSeenAt ?? null,
     inputs: nodeFeeds.flatMap((feed) =>
@@ -232,4 +242,54 @@ export function deriveFeedHealth(snapshot: ConnectSnapshot, feeds: ConnectFeed[]
     });
     return [{ sourceId: feed.sourceId, venueId: feed.venueId, health: feedHealthState(feed.status), links }];
   });
+}
+
+const STREAM_NAME_MAX = 63;
+
+function slug(name: string): string {
+  const base = name
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return base || 'feed';
+}
+
+export function streamNameFor(name: string, taken: ReadonlySet<string>): string {
+  const base = slug(name).slice(0, STREAM_NAME_MAX).replace(/-+$/, '');
+  if (!taken.has(base)) return base;
+  for (let n = 2; ; n++) {
+    const suffix = `-${n}`;
+    const candidate = `${base.slice(0, STREAM_NAME_MAX - suffix.length).replace(/-+$/, '')}${suffix}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+}
+
+export interface InputSpec {
+  stream: string;
+  venueNode: string;
+  deliveryNode: string;
+  maxLatencyMs: number;
+  latency?: number;
+}
+
+export function inputStreamSpec(input: InputSpec): ConnectStreamSpec {
+  return {
+    format_policy: 'report',
+    name: input.stream,
+    enabled: true,
+    source: { srt: { node: input.venueNode } },
+    destinations: [{
+      id: CONNECT_DESTINATION_ID,
+      paths: 2,
+      delivery: { mode: 'low_latency', max_latency_ms: input.maxLatencyMs },
+      srt: { node: input.deliveryNode, ...(input.latency !== undefined ? { latency: input.latency } : {}) },
+    }],
+  };
+}
+
+export function venueNodeOf(venueId: string): string | null {
+  const prefix = connectVenueId('');
+  return venueId.startsWith(prefix) && venueId.length > prefix.length ? venueId.slice(prefix.length) : null;
 }

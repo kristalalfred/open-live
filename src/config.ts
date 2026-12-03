@@ -400,6 +400,8 @@ export const config = {
   connectToken: optionalEnv('CONNECT_TOKEN'),
   connectStreamSet: optionalEnv('CONNECT_STREAM_SET'),
   connectPollIntervalMs: parsePositiveIntEnv('CONNECT_POLL_INTERVAL_MS', 5000, MAX_TIMER_MS),
+  connectDeliveryNode: optionalEnv('CONNECT_DELIVERY_NODE'),
+  connectMaxLatencyMs: parsePositiveIntEnv('CONNECT_MAX_LATENCY_MS', 800, 60_000),
   /**
    * MinIO / S3 object storage for VOD recordings (epic #5, issue #41).
    *

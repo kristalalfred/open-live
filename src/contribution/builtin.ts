@@ -30,6 +30,8 @@ export const builtinContribution: ContributionProvider = {
 
   stromAddress: (source) => decryptAddressPassphrase(source.address),
 
+  ingest: () => null,
+
   async feedHealth(): Promise<FeedHealth[]> {
     const venues = await this.venues();
     return venues.flatMap((venue) =>

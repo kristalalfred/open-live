@@ -1,6 +1,7 @@
 import type {
   ConnectNodes,
   ConnectSocket,
+  ConnectStreamSetApply,
   ConnectStatus,
   ConnectStream,
   ConnectStreamSet,
@@ -128,9 +129,18 @@ export function cam1Sockets(): ConnectSocket[] {
   ];
 }
 
+export interface FakeWrite {
+  ifMatch: string | null;
+  ifNoneMatch: string | null;
+  body: ConnectStreamSetApply;
+}
+
 export interface FakeConnect {
   fetch: typeof fetch;
   requests: Array<{ url: string; authorization: string | null }>;
+  writes: FakeWrite[];
+  etag: string;
+  rejectWrites: Array<{ status: number; code: string }>;
   streamSet: ConnectStreamSet | null;
   status: ConnectStatus;
   nodes: ConnectNodes;
@@ -138,13 +148,33 @@ export interface FakeConnect {
   down: boolean;
 }
 
-function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
+}
+
+let nextPort = 21000;
+
+function applyWrite(fake: FakeConnect, apply: ConnectStreamSetApply): void {
+  const kept = apply.prune ? [] : (fake.streamSet?.streams ?? []).filter((s) => !apply.streams.some((a) => a.name === s.spec.name));
+  const streams = [...kept, ...apply.streams.map((spec) => ({ generation: 1, owner: OWNER, spec: spec as ConnectStream['spec'] }))];
+  fake.streamSet = { owner: OWNER, streams };
+  const names = new Set(streams.map((s) => s.spec.name));
+  const current = 'streams' in fake.status ? fake.status.streams : [];
+  const known = new Set(current.map((s) => s.name));
+  const added = streams.filter((s) => !known.has(s.spec.name)).map((s) =>
+    streamStatus(s.spec.name, 'awaiting_input', s.spec.destinations.map((d) =>
+      destination((d as { id: string }).id, 'awaiting_input', `srt://10.0.0.5:${nextPort++}`))),
+  );
+  fake.status = { status: 'converging', summary: `${names.size} streams`, streams: [...current.filter((s) => names.has(s.name)), ...added] };
+  fake.etag = `"set-${Number(fake.etag.replace(/\D/g, '')) + 1}"`;
 }
 
 export function fakeConnect(): FakeConnect {
   const fake: FakeConnect = {
     requests: [],
+    writes: [],
+    etag: '"set-1"',
+    rejectWrites: [],
     streamSet: streamSet(),
     status: status(),
     nodes: nodes(),
@@ -155,9 +185,26 @@ export function fakeConnect(): FakeConnect {
       fake.requests.push({ url, authorization: new Headers(init?.headers).get('authorization') });
       if (fake.down) throw new TypeError('fetch failed');
       const path = url.slice(CONNECT_URL.length);
+      if (path === `/stream-sets/${OWNER}` && init?.method === 'PUT') {
+        const headers = new Headers(init.headers);
+        const write: FakeWrite = {
+          ifMatch: headers.get('if-match'),
+          ifNoneMatch: headers.get('if-none-match'),
+          body: JSON.parse(String(init.body)) as ConnectStreamSetApply,
+        };
+        fake.writes.push(write);
+        const rejection = fake.rejectWrites.shift();
+        if (rejection) return json({ code: rejection.code, message: rejection.code }, rejection.status);
+        const current = fake.streamSet ? fake.etag : null;
+        if (current === null ? write.ifNoneMatch !== '*' : write.ifMatch !== current) {
+          return json({ code: 'precondition_failed', message: 'stale' }, 412);
+        }
+        applyWrite(fake, write.body);
+        return json({ owner: OWNER, changed: true, streams: [], pruned: [] }, 200, { etag: fake.etag });
+      }
       if (path === `/stream-sets/${OWNER}`) {
         return fake.streamSet
-          ? json(fake.streamSet)
+          ? json(fake.streamSet, 200, { etag: fake.etag })
           : json({ code: 'stream_set_not_found', message: 'stream set not found' }, 404);
       }
       if (path === '/status') return json(fake.status);

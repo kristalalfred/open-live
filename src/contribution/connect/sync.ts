@@ -196,8 +196,15 @@ export async function syncConnectOnce(client: ConnectClient, owner: string, log:
   return result;
 }
 
+let sharedClient: ConnectClient | null = null;
+
+export function connectClient(): ConnectClient {
+  sharedClient ??= createConnectClient({ baseUrl: config.connectUrl!, token: config.connectToken! });
+  return sharedClient;
+}
+
 export function startConnectSync(log: FastifyBaseLogger): () => void {
-  const client = createConnectClient({ baseUrl: config.connectUrl!, token: config.connectToken! });
+  const client = connectClient();
   const owner = config.connectStreamSet!;
   let failing = false;
   let lastSkipped = '[]';

@@ -1,3 +1,4 @@
+import type { FastifyBaseLogger } from 'fastify';
 import type { SourceDoc, StreamType } from '../db/types.js';
 import type { GatewayApi } from '../lib/gateway-health.js';
 
@@ -31,11 +32,26 @@ export interface FeedHealth {
 
 export type Venue = GatewayApi;
 
+export class ContributionError extends Error {
+  constructor(message: string, readonly statusCode: 404 | 409 | 502 | 504) {
+    super(message);
+    this.name = 'ContributionError';
+  }
+}
+
+export interface NewInput {
+  name: string;
+  latency?: number;
+}
+
 export interface ContributionProvider {
   readonly id: string;
   feeds(): Promise<ContributionFeed[]>;
   ownerOf(source: SourceDoc): FeedOwner;
   stromAddress(source: SourceDoc): string;
+  ingest(source: SourceDoc): string | null;
+  addInput?(venueId: string, input: NewInput, log: FastifyBaseLogger): Promise<SourceDoc>;
+  removeInput?(source: SourceDoc, log: FastifyBaseLogger): Promise<void>;
   feedHealth(): Promise<FeedHealth[]>;
   venues(): Promise<Venue[]>;
   venue(id: string): Promise<Venue | null>;
