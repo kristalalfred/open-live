@@ -6,7 +6,6 @@ import { isGuestSigningKeyAvailable } from './lib/guest-signing-key.js';
 import { resolveGpuMetering } from './lib/gpu-metering-defaults.js';
 import { FatalStartupError } from './lib/fatal-startup-error.js';
 import { setScrubSecretSource } from './lib/secret-scrub.js';
-import type { ContributionProviderId } from './contribution/index.js';
 
 function requireEnv(name: string): string {
   const value = process.env[name];
@@ -97,6 +96,34 @@ function parseTamsRetentionEnv(name: string): number {
     throw new FatalStartupError(`Environment variable ${name} must be 0 or an integer from 30 to 2592000, got "${raw}"`);
   }
   return value;
+}
+
+export const CONTRIBUTION_PROVIDER_IDS = ['builtin', 'connect'] as const;
+export type ContributionProviderId = typeof CONTRIBUTION_PROVIDER_IDS[number];
+
+function parseContributionProviders(name: string): ContributionProviderId[] {
+  const ids = (process.env[name] ?? 'builtin').split(',').map((id) => id.trim()).filter(Boolean);
+  for (const id of ids) {
+    if (!(CONTRIBUTION_PROVIDER_IDS as readonly string[]).includes(id)) {
+      throw new Error(`Environment variable ${name} names an unknown provider "${id}" (known: ${CONTRIBUTION_PROVIDER_IDS.join(', ')})`);
+    }
+  }
+  return [...new Set(ids as ContributionProviderId[])];
+}
+
+function parseConnectUrl(name: string): string | undefined {
+  const raw = optionalEnv(name);
+  if (raw === undefined) return undefined;
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error(`Environment variable ${name} is not a valid URL`);
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new Error(`Environment variable ${name} must use http or https, got "${url.protocol}"`);
+  }
+  return raw.replace(/\/+$/, '');
 }
 
 /** Longest recording part `RECORDING_SEGMENT_SECS` accepts: 24 hours. */
@@ -368,7 +395,11 @@ export const config = {
    * gateway out from under a running show.
    */
   gatewayForgetMinOfflineSeconds: parsePositiveIntEnv('GATEWAY_FORGET_MIN_OFFLINE_SECONDS', 300),
-  contributionProvider: 'builtin' as ContributionProviderId,
+  contributionProviders: parseContributionProviders('CONTRIBUTION_PROVIDERS'),
+  connectUrl: parseConnectUrl('CONNECT_URL'),
+  connectToken: optionalEnv('CONNECT_TOKEN'),
+  connectStreamSet: optionalEnv('CONNECT_STREAM_SET'),
+  connectPollIntervalMs: parsePositiveIntEnv('CONNECT_POLL_INTERVAL_MS', 5000, MAX_TIMER_MS),
   /**
    * MinIO / S3 object storage for VOD recordings (epic #5, issue #41).
    *
@@ -714,4 +745,14 @@ export function objectStorageMissingVars(): string[] {
   ];
   const missing = vars.filter(([, v]) => !v).map(([name]) => name);
   return missing.length === vars.length ? [] : missing;
+}
+
+export function connectMissingVars(): string[] {
+  if (!config.contributionProviders.includes('connect')) return [];
+  const vars: Array<[string, string | undefined]> = [
+    ['CONNECT_URL', config.connectUrl],
+    ['CONNECT_TOKEN', config.connectToken],
+    ['CONNECT_STREAM_SET', config.connectStreamSet],
+  ];
+  return vars.filter(([, v]) => !v).map(([name]) => name);
 }

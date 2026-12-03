@@ -22,8 +22,9 @@ vi.mock('../db/index.js', () => ({
   getSourcesDb: () => sourcesDb,
 }));
 
-const { contributionProvider } = await import('../contribution/index.js');
-const provider = contributionProvider();
+const { contributionProviders } = await import('../contribution/index.js');
+const [provider] = contributionProviders();
+if (!provider) throw new Error('no contribution provider enabled');
 
 function source(overrides: Partial<SourceDoc>): SourceDoc {
   return {
@@ -46,7 +47,8 @@ beforeEach(() => {
 });
 
 describe('builtin contribution provider', () => {
-  it('is the configured provider', () => {
+  it('is the only provider enabled by default', () => {
+    expect(contributionProviders()).toHaveLength(1);
     expect(provider.id).toBe('builtin');
   });
 
@@ -60,7 +62,7 @@ describe('builtin contribution provider', () => {
       { sourceId: 'src-b', name: 'B', streamType: 'efp', address: 'srt://:9001?mode=listener', owner: 'operator', venueId: null },
     ]);
     expect(sourcesDb.findTrusted).toHaveBeenCalledWith({
-      selector: { type: 'source', streamType: { $in: ['srt', 'efp'] } },
+      selector: { type: 'source', streamType: { $in: ['srt', 'efp'] }, provider: { $exists: false } },
     });
   });
 

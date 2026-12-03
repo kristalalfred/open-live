@@ -207,6 +207,8 @@ export interface SourceDoc {
    * defaulted-absent — every existing source stays valid unchanged.
    */
   gatewayId?: string;
+  provider?: string;
+  providerRef?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -230,7 +232,7 @@ export interface GatewayInputStatus {
   flowState: GatewayInputFlowState;
   /** References SourceDoc._id when this input registered a source; null otherwise. */
   sourceId: string | null;
-  uplink: { bitrateKbps: number; rtt_ms: number; dropped: number } | null;
+  uplink: { bitrateKbps: number; rtt_ms: number | null; dropped: number } | null;
 }
 
 export interface GatewayDoc {

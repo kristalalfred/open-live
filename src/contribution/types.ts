@@ -1,4 +1,4 @@
-import type { GatewayHealth, SourceDoc, StreamType } from '../db/types.js';
+import type { SourceDoc, StreamType } from '../db/types.js';
 import type { GatewayApi } from '../lib/gateway-health.js';
 
 export const CONTRIBUTION_STREAM_TYPES: ReadonlySet<StreamType> = new Set(['srt', 'efp']);
@@ -16,14 +16,16 @@ export interface ContributionFeed {
 
 export interface FeedLink {
   bitrateKbps: number;
-  rttMs: number;
+  rttMs: number | null;
   dropped: number;
 }
+
+export type FeedHealthState = 'healthy' | 'degraded' | 'down' | 'unknown';
 
 export interface FeedHealth {
   sourceId: string;
   venueId: string;
-  health: GatewayHealth;
+  health: FeedHealthState;
   links: FeedLink[];
 }
 

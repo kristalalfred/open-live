@@ -1,4 +1,4 @@
-import { config, objectStorageMissingVars } from './config.js';
+import { config, connectMissingVars, objectStorageMissingVars } from './config.js';
 import { startIdleWatchdog } from './services/idle-watchdog.js';
 import { startGpuUsageSweep, stopGpuUsageSweep } from './services/gpu-usage.js';
 import { stopTamsCredentialSweep } from './services/tams-credential-sweep.js';
@@ -8,6 +8,7 @@ import { connectDbAndInit, startDbConnectRetry, stopDbConnectRetry } from './lib
 import { buildServer } from './server.js';
 import { isFatalStartupError } from './lib/fatal-startup-error.js';
 import { warnIfTamsConnectionKeySet } from './lib/tams-connection.js';
+import { startConnectSync } from './contribution/connect/sync.js';
 
 async function main() {
   // API_KEY is required in production. Without it every route is unauthenticated,
@@ -92,6 +93,13 @@ async function main() {
     );
   }
 
+  const missingConnectVars = connectMissingVars();
+  if (missingConnectVars.length > 0) {
+    throw new Error(
+      `CONTRIBUTION_PROVIDERS enables connect, but ${missingConnectVars.join(', ')} ${missingConnectVars.length === 1 ? 'is' : 'are'} not set.`,
+    );
+  }
+
   const app = await buildServer();
 
   // Post-connect init (key bootstraps, migrations, reconcile, upload resume)
@@ -130,6 +138,7 @@ async function main() {
   startPortReservation(app.log);
   // Ask Strom about its capabilities (SRT modes, relays) now, so no request has to wait for it.
   warmStromCapabilities();
+  const stopConnectSync = config.contributionProviders.includes('connect') ? startConnectSync(app.log) : () => {};
   await app.listen({ port: config.port, host: '0.0.0.0' });
 
   // Graceful shutdown: release the Strom port lease so the range is free for
@@ -141,6 +150,7 @@ async function main() {
       stopGpuUsageSweep();
       stopTamsCredentialSweep();
       stopDbConnectRetry();
+      stopConnectSync();
       await stopPortReservation(app.log);
       await app.close();
       process.exit(0);

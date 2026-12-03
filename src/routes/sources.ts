@@ -16,7 +16,7 @@ import { getWhipIngestState } from '../services/whip-ingest-state.js';
 import { srtCapabilitiesFor } from '../services/strom-capabilities.js';
 import { resolveSrtConnect, type SrtStromInfo } from '../lib/srt-connect.js';
 import { config } from '../config.js';
-import { contributionProvider } from '../contribution/index.js';
+import { contributionVenue, providerFor } from '../contribution/index.js';
 import { StromClient } from '../lib/strom.js';
 import { getStromToken } from '../lib/strom-token.js';
 import { discoverAudioStreams } from '../services/audio-stream-discovery.js';
@@ -272,11 +272,11 @@ async function clipSourcePlayingIn(sourceId: string): Promise<string | null> {
 }
 
 async function gatewayExists(gatewayId: string): Promise<boolean> {
-  return (await contributionProvider().venue(gatewayId)) !== null;
+  return (await contributionVenue(gatewayId)) !== null;
 }
 
 function providerOwned(doc: SourceDoc): { error: string; statusCode: 409 } | null {
-  const provider = contributionProvider();
+  const provider = providerFor(doc);
   if (provider.ownerOf(doc) === 'operator') return null;
   return { error: `Source is managed by the ${provider.id} contribution provider`, statusCode: 409 };
 }
@@ -284,7 +284,7 @@ function providerOwned(doc: SourceDoc): { error: string; statusCode: 409 } | nul
 function toApi(doc: SourceDoc, strom?: SrtStromInfo) {
   // Strip internal-only fields: `_rev`/`type` (CouchDB bookkeeping) and
   // `authHeaderValueEnc` (the encrypted header credential — NEVER returned).
-  const { _id, _rev, type, authHeaderValueEnc, auth, ...rest } = doc;
+  const { _id, _rev, type, authHeaderValueEnc, auth, provider, providerRef, ...rest } = doc;
   const api: Record<string, unknown> = {
     id: _id,
     ...rest,
@@ -297,7 +297,7 @@ function toApi(doc: SourceDoc, strom?: SrtStromInfo) {
   // on SRT outputs (lib/srt-connect.ts): where the outside party sends to.
   // For a relay address (`srt+relay://<id>[@<relay>]`) that is that relay's public
   // address with `streamid=<id>`; never carries the passphrase.
-  if ((doc.streamType === 'srt' || doc.streamType === 'efp') && rest.address) {
+  if ((doc.streamType === 'srt' || doc.streamType === 'efp') && rest.address && providerFor(doc).ownerOf(doc) === 'operator') {
     const connect = resolveSrtConnect(decryptAddressPassphrase(rest.address), {
       stromUrl: config.stromUrl,
       srtPublicHost: config.srtPublicHost,

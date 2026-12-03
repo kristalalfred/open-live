@@ -6,7 +6,7 @@ import type { GatewayDoc, SourceDoc, ProductionDoc } from '../db/types.js';
 import { generateGatewayToken } from '../lib/gateway-token.js';
 import { deriveGatewayHealth, gatewayToApi } from '../lib/gateway-health.js';
 import { config } from '../config.js';
-import { contributionProvider, type Venue } from '../contribution/index.js';
+import { contributionVenue, contributionVenues, type Venue } from '../contribution/index.js';
 
 const GatewayInput = z.object({
   name: z.string().min(1).max(256),
@@ -53,7 +53,7 @@ const gatewaysRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get('/api/v1/gateways', async (_req, reply) => {
     let venues: Venue[];
     try {
-      venues = await contributionProvider().venues();
+      venues = await contributionVenues();
     } catch (err) {
       fastify.log.warn({ err }, 'GET /api/v1/gateways — DB query failed');
       return reply.status(503).send({ error: 'Database unavailable', statusCode: 503 });
@@ -63,7 +63,7 @@ const gatewaysRoutes: FastifyPluginAsync = async (fastify) => {
 
   // Get one gateway.
   fastify.get<{ Params: { id: string } }>('/api/v1/gateways/:id', async (req, reply) => {
-    const venue = await contributionProvider().venue(req.params.id).catch(() => null);
+    const venue = await contributionVenue(req.params.id).catch(() => null);
     if (!venue) return reply.status(404).send({ error: 'Gateway not found', statusCode: 404 });
     return reply.send(venue);
   });

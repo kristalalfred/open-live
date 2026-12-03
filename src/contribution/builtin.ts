@@ -1,10 +1,10 @@
 import { getGatewaysDb, getSourcesDb } from '../db/index.js';
-import type { GatewayHealth, SourceDoc } from '../db/types.js';
+import type { SourceDoc } from '../db/types.js';
 import { gatewayToApi } from '../lib/gateway-health.js';
 import { decryptAddressPassphrase } from '../lib/srt-passphrase-crypto.js';
-import { CONTRIBUTION_STREAM_TYPES, type ContributionFeed, type ContributionProvider, type FeedHealth, type Venue } from './types.js';
+import { CONTRIBUTION_STREAM_TYPES, type ContributionFeed, type ContributionProvider, type FeedHealth, type FeedHealthState, type Venue } from './types.js';
 
-function feedHealthOf(venue: Venue, flowState: string): GatewayHealth {
+function feedHealthOf(venue: Venue, flowState: string): FeedHealthState {
   if (venue.health !== 'healthy') return 'unknown';
   return flowState === 'playing' ? 'healthy' : 'down';
 }
@@ -14,7 +14,7 @@ export const builtinContribution: ContributionProvider = {
 
   async feeds(): Promise<ContributionFeed[]> {
     const result = await getSourcesDb().findTrusted({
-      selector: { type: 'source', streamType: { $in: [...CONTRIBUTION_STREAM_TYPES] } },
+      selector: { type: 'source', streamType: { $in: [...CONTRIBUTION_STREAM_TYPES] }, provider: { $exists: false } },
     });
     return (result.docs as SourceDoc[]).map((doc) => ({
       sourceId: doc._id,

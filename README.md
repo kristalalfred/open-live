@@ -128,6 +128,11 @@ and fill in the values:
 | `STROM_PORT_LEASE_SIZE` | Number of SRT listener ports to reserve from a shared Strom — see [`docs/port-reservation.md`](docs/port-reservation.md) | `10` |
 | `STROM_PORT_LEASE_CLIENT_ID` | Stable owner id sent to Strom | hostname of `PUBLIC_BASE_URL`, else `open-live-<hostname>` |
 | `STROM_PORT_LEASE_DISABLED` | Set to `true` to turn off port reservation | `false` |
+| `CONTRIBUTION_PROVIDERS` | Comma-separated contribution providers to enable. `builtin` covers gateways and operator-registered sources; `connect` syncs feeds from an open-connect controller in as read-only SRT sources and lists its venue nodes next to the gateways. Sources no enabled provider owns are handled by `builtin` | `builtin` |
+| `CONNECT_URL` | Base URL of the open-connect controller's northbound API. Required when `CONTRIBUTION_PROVIDERS` includes `connect` | _(empty)_ |
+| `CONNECT_TOKEN` | Bearer token for the open-connect northbound API. Required with `connect` | _(empty)_ |
+| `CONNECT_STREAM_SET` | open-connect stream-set owner whose streams this instance takes. Each SRT destination on an open-connect node becomes one source. Required with `connect` | _(empty)_ |
+| `CONNECT_POLL_INTERVAL_MS` | How often (ms) open-live syncs feeds, venue health and link metrics from open-connect | `5000` |
 | `IDLE_TIMEOUT_SEC` | Seconds a production may have zero connected clients before it is auto-deactivated (`endedReason: 'idle'`). A `KEEP_ALIVE` from any client resets this timer | `300` |
 | `IDLE_WARNING_LEAD_SEC` | Lead time before the idle deadline at which the backend emits a single `IDLE_WARNING` (with `remainingSec` + `deadlineMs`) over the controller WS so clients can keep the show up. Clamped to `IDLE_TIMEOUT_SEC` | `60` |
 | `GUEST_INVITE_SECRET` | **Optional override** for the HMAC key that signs production-scoped guest invite tokens. Guest calling is **on by default** (issue #391): when this is unset the backend generates a signing key on first start and stores it in its own CouchDB, reusing it on every restart. Set this only to pin a specific key (e.g. a pre-existing self-hosted deployment); if set it wins over the stored key. Only the SHA-256 hash of each token is persisted; the raw token is returned once and never stored. Generate with `openssl rand -base64 32` | _(empty — backend auto-generates and stores a key)_ |

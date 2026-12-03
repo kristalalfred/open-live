@@ -460,7 +460,7 @@ const SRT_RELAY_URL_RE = new RegExp(`^srt\\+relay:\\/\\/([^?#]*)(\\?[${SRT_QUERY
  * pbkeylen is refused. A stored address (a PATCH that does not send one) is
  * held only to the older, lenient rules, so existing documents keep working.
  */
-export function srtUrl(url: string, opts: { newValue?: boolean } = {}): void {
+export function srtUrl(url: string, opts: { newValue?: boolean; allowPrivateHost?: boolean } = {}): void {
   if (url.length > 512) {
     throw new Error('SRT URL too long');
   }
@@ -490,7 +490,7 @@ export function srtUrl(url: string, opts: { newValue?: boolean } = {}): void {
     hostname = authority.replace(/:\d+$/, '');
   }
 
-  if (hostname && isPrivateHost(hostname)) {
+  if (hostname && !opts.allowPrivateHost && isPrivateHost(hostname)) {
     throw new Error('SRT URL must not target private, loopback, or link-local addresses');
   }
 

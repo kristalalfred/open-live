@@ -20,7 +20,7 @@ import { PREVIEW_STREAM_TYPES } from './commentator-preview.js';
 import { inputRecordingDir, inputRecordingPrefix, planInputRecordings } from './input-recording.js';
 import { assignPortsToFlow, unassignPortsFromFlow } from '../services/port-reservation.js';
 import { listenerPortRequest } from '../services/listener-ports.js';
-import { contributionProvider, CONTRIBUTION_STREAM_TYPES } from '../contribution/index.js';
+import { providerFor, CONTRIBUTION_STREAM_TYPES } from '../contribution/index.js';
 import { effectiveTamsOutputSettings, stromHasTamsCapture } from './tams-capture.js';
 import { buildTamsBlocks, selectTamsInputs, type TamsFlowParts, type TamsBlockConnection } from './tams-flow.js';
 import { discardTamsKey, pushTamsPat, resolveTamsConnection } from './tams-credentials.js';
@@ -334,7 +334,7 @@ export async function activateStromFlow(
       // Decrypt the at-rest SRT passphrase so Strom receives a usable srt_uri.
       // Legacy plaintext addresses pass through unchanged (issue #160).
       src.address = CONTRIBUTION_STREAM_TYPES.has(src.streamType)
-        ? contributionProvider().stromAddress(src)
+        ? providerFor(src).stromAddress(src)
         : decryptAddressPassphrase(src.address);
       sourceMap.set(assignment.sourceId, src);
     } catch {

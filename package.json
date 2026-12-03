@@ -10,7 +10,8 @@
     "build": "tsc",
     "start": "node --env-file-if-exists=.env dist/main.js",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "generate:connect": "pnpm dlx openapi-typescript@7.13.0 https://raw.githubusercontent.com/KristalAlfred/open-connect/b24fcd8/contracts/openapi/northbound.json -o src/contribution/connect/northbound.ts"
   },
   "dependencies": {
     "@fastify/cors": "^10.0.2",
