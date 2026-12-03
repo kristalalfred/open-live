@@ -1021,6 +1021,7 @@ export interface components {
                     host?: string | null;
                     /** Format: uint16 */
                     port?: number | null;
+                    network?: string | null;
                     url?: string | null;
                     endpoint_id?: string | null;
                     params?: {
@@ -1059,6 +1060,7 @@ export interface components {
                     host?: string | null;
                     /** Format: uint16 */
                     port?: number | null;
+                    network?: string | null;
                     url?: string | null;
                     endpoint_id?: string | null;
                     params?: {
@@ -1098,6 +1100,7 @@ export interface components {
                     host?: string | null;
                     /** Format: uint16 */
                     port?: number | null;
+                    network?: string | null;
                     url?: string | null;
                     endpoint_id?: string | null;
                     params?: {
