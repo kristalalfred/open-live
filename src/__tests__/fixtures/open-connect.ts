@@ -195,6 +195,9 @@ export function fakeConnect(): FakeConnect {
         fake.writes.push(write);
         const rejection = fake.rejectWrites.shift();
         if (rejection) return json({ code: rejection.code, message: rejection.code }, rejection.status);
+        if (write.ifMatch?.startsWith('W/')) {
+          return json({ code: 'invalid_request', message: 'If-Match must contain one current stream-set ETag' }, 400);
+        }
         const current = fake.streamSet ? fake.etag : null;
         if (current === null ? write.ifNoneMatch !== '*' : write.ifMatch !== current) {
           return json({ code: 'precondition_failed', message: 'stale' }, 412);
@@ -203,8 +206,9 @@ export function fakeConnect(): FakeConnect {
         return json({ owner: OWNER, changed: true, streams: [], pruned: [] }, 200, { etag: fake.etag });
       }
       if (path === `/stream-sets/${OWNER}`) {
+        const compressed = new Headers(init?.headers).get('accept-encoding') !== 'identity';
         return fake.streamSet
-          ? json(fake.streamSet, 200, { etag: fake.etag })
+          ? json(fake.streamSet, 200, { etag: compressed ? `W/${fake.etag}` : fake.etag })
           : json({ code: 'stream_set_not_found', message: 'stream set not found' }, 404);
       }
       if (path === '/status') return json(fake.status);

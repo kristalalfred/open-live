@@ -128,7 +128,11 @@ export function createConnectClient(options: ConnectClientOptions): ConnectClien
   return {
     streamSet: (owner) => get<ConnectStreamSet>(streamSetPath(owner), streamSetAbsent),
     async versionedStreamSet(owner) {
-      const { body, etag } = await send<ConnectStreamSet>('GET', streamSetPath(owner), { absent: streamSetAbsent });
+      const { body, etag } = await send<ConnectStreamSet>('GET', streamSetPath(owner), {
+        absent: streamSetAbsent,
+        // Claude: a compressing proxy weakens the ETag, and open-connect refuses a weak If-Match.
+        headers: { 'accept-encoding': 'identity' },
+      });
       return { set: body, etag: body ? etag : null };
     },
     async applyStreamSet(owner, apply, etag) {
