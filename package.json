@@ -11,7 +11,7 @@
     "start": "node --env-file-if-exists=.env dist/main.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "generate:connect": "pnpm dlx openapi-typescript@7.13.0 https://raw.githubusercontent.com/KristalAlfred/open-connect/114bc91/contracts/openapi/northbound.json -o src/contribution/connect/northbound.ts"
+    "generate:connect": "pnpm dlx openapi-typescript@7.13.0 https://raw.githubusercontent.com/KristalAlfred/open-connect/11d1f83/contracts/openapi/northbound.json -o src/contribution/connect/northbound.ts"
   },
   "dependencies": {
     "@fastify/cors": "^10.0.2",

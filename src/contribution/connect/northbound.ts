@@ -496,13 +496,11 @@ export interface components {
                 input: {
                     node: string;
                     id: string;
-                    network?: string | null;
                 };
             } | {
                 output: {
                     node: string;
                     id: string;
-                    network?: string | null;
                     /** Format: uint32 */
                     latency?: number | null;
                 };
@@ -729,13 +727,11 @@ export interface components {
                 input: {
                     node: string;
                     id: string;
-                    network?: string | null;
                 };
             } | {
                 output: {
                     node: string;
                     id: string;
-                    network?: string | null;
                     /** Format: uint32 */
                     latency?: number | null;
                 };
@@ -1282,13 +1278,11 @@ export interface components {
                     input: {
                         node: string;
                         id: string;
-                        network?: string | null;
                     };
                 } | {
                     output: {
                         node: string;
                         id: string;
-                        network?: string | null;
                         /** Format: uint32 */
                         latency?: number | null;
                     };
@@ -1500,13 +1494,11 @@ export interface components {
                     input: {
                         node: string;
                         id: string;
-                        network?: string | null;
                     };
                 } | {
                     output: {
                         node: string;
                         id: string;
-                        network?: string | null;
                         /** Format: uint32 */
                         latency?: number | null;
                     };
@@ -1685,13 +1677,11 @@ export interface components {
                     input: {
                         node: string;
                         id: string;
-                        network?: string | null;
                     };
                 } | {
                     output: {
                         node: string;
                         id: string;
-                        network?: string | null;
                         /** Format: uint32 */
                         latency?: number | null;
                     };
@@ -1903,13 +1893,11 @@ export interface components {
                     input: {
                         node: string;
                         id: string;
-                        network?: string | null;
                     };
                 } | {
                     output: {
                         node: string;
                         id: string;
-                        network?: string | null;
                         /** Format: uint32 */
                         latency?: number | null;
                     };
@@ -2106,13 +2094,11 @@ export interface components {
                     input: {
                         node: string;
                         id: string;
-                        network?: string | null;
                     };
                 } | {
                     output: {
                         node: string;
                         id: string;
-                        network?: string | null;
                         /** Format: uint32 */
                         latency?: number | null;
                     };
@@ -2339,13 +2325,11 @@ export interface components {
                     input: {
                         node: string;
                         id: string;
-                        network?: string | null;
                     };
                 } | {
                     output: {
                         node: string;
                         id: string;
-                        network?: string | null;
                         /** Format: uint32 */
                         latency?: number | null;
                     };
@@ -2536,13 +2520,11 @@ export interface components {
                         input: {
                             node: string;
                             id: string;
-                            network?: string | null;
                         };
                     } | {
                         output: {
                             node: string;
                             id: string;
-                            network?: string | null;
                             /** Format: uint32 */
                             latency?: number | null;
                         };
@@ -2754,13 +2736,11 @@ export interface components {
                         input: {
                             node: string;
                             id: string;
-                            network?: string | null;
                         };
                     } | {
                         output: {
                             node: string;
                             id: string;
-                            network?: string | null;
                             /** Format: uint32 */
                             latency?: number | null;
                         };
@@ -2942,13 +2922,11 @@ export interface components {
                         input: {
                             node: string;
                             id: string;
-                            network?: string | null;
                         };
                     } | {
                         output: {
                             node: string;
                             id: string;
-                            network?: string | null;
                             /** Format: uint32 */
                             latency?: number | null;
                         };
@@ -3160,13 +3138,11 @@ export interface components {
                         input: {
                             node: string;
                             id: string;
-                            network?: string | null;
                         };
                     } | {
                         output: {
                             node: string;
                             id: string;
-                            network?: string | null;
                             /** Format: uint32 */
                             latency?: number | null;
                         };
