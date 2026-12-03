@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { randomUUID } from 'crypto';
 import { z } from 'zod';
-import { getSourcesDb, getGatewaysDb, getDb, getStorageConnectionsDb } from '../db/index.js';
+import { getSourcesDb, getDb, getStorageConnectionsDb } from '../db/index.js';
 import { type SourceDoc, type ProductionDoc, type HtmlSourceAuth, storageKind } from '../db/types.js';
 import { isDocNotFoundError } from '../lib/db-errors.js';
 import { DEFAULT_CONNECTION_ID } from '../lib/storage-connection.js';
@@ -16,6 +16,7 @@ import { getWhipIngestState } from '../services/whip-ingest-state.js';
 import { srtCapabilitiesFor } from '../services/strom-capabilities.js';
 import { resolveSrtConnect, type SrtStromInfo } from '../lib/srt-connect.js';
 import { config } from '../config.js';
+import { contributionProvider } from '../contribution/index.js';
 import { StromClient } from '../lib/strom.js';
 import { getStromToken } from '../lib/strom-token.js';
 import { discoverAudioStreams } from '../services/audio-stream-discovery.js';
@@ -178,14 +179,6 @@ function maskSrtPassphrase(address: string): string {
 }
 
 /**
- * Confirms `gatewayId` names an existing gateway. A typo would otherwise create
- * an unreachable link (the forget-gateway cascade would never find the source),
- * so an unknown id is rejected with 400. Looks the gateway up the same way the
- * gateways route does (`getGatewaysDb().get`, `src/routes/gateways.ts`).
- * Returns true when the gateway exists, false on a 404, and rethrows other DB
- * errors so they surface as a 503 like elsewhere in this module.
- */
-/**
  * Translate the validated API `auth` input into the stored representation:
  *  - header mode → store `auth.header.name` and, when a value is supplied,
  *    encrypt it onto `authHeaderValueEnc` (bound to `sourceId` via GCM AAD). An
@@ -279,15 +272,13 @@ async function clipSourcePlayingIn(sourceId: string): Promise<string | null> {
 }
 
 async function gatewayExists(gatewayId: string): Promise<boolean> {
-  try {
-    await getGatewaysDb().get(gatewayId);
-    return true;
-  } catch (err: unknown) {
-    if (err && typeof err === 'object' && 'statusCode' in err && (err as { statusCode: number }).statusCode === 404) {
-      return false;
-    }
-    throw err;
-  }
+  return (await contributionProvider().venue(gatewayId)) !== null;
+}
+
+function providerOwned(doc: SourceDoc): { error: string; statusCode: 409 } | null {
+  const provider = contributionProvider();
+  if (provider.ownerOf(doc) === 'operator') return null;
+  return { error: `Source is managed by the ${provider.id} contribution provider`, statusCode: 409 };
 }
 
 function toApi(doc: SourceDoc, strom?: SrtStromInfo) {
@@ -466,6 +457,8 @@ const sourcesRoutes: FastifyPluginAsync = async (fastify) => {
     }
     try {
       const doc = await getSourcesDb().get(req.params.id);
+      const owned = providerOwned(doc);
+      if (owned) return reply.status(owned.statusCode).send(owned);
       // Determine effective streamType and address after the patch. Validate
       // against the plaintext form — a new body.address is already plaintext,
       // while the stored doc.address may hold an encrypted passphrase.
@@ -625,6 +618,8 @@ const sourcesRoutes: FastifyPluginAsync = async (fastify) => {
       }
       throw err;
     }
+    const owned = providerOwned(doc);
+    if (owned) return reply.status(owned.statusCode).send(owned);
     // Rotating a credential is a mutation on the source's auth material and is
     // refused on an on-air source, same as PATCH (ADR-003 Decision 4 — the guard
     // covers rotate/clear, not just PATCH).
@@ -726,6 +721,8 @@ const sourcesRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.delete<{ Params: { id: string } }>('/api/v1/sources/:id', async (req, reply) => {
     try {
       const doc = await getSourcesDb().get(req.params.id);
+      const owned = providerOwned(doc);
+      if (owned) return reply.status(owned.statusCode).send(owned);
 
       // Block deletion if source is used by an active/activating production
       // findTrusted: operators are literals here; req.params.id is only ever a

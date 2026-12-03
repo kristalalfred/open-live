@@ -6,6 +6,7 @@ import { isGuestSigningKeyAvailable } from './lib/guest-signing-key.js';
 import { resolveGpuMetering } from './lib/gpu-metering-defaults.js';
 import { FatalStartupError } from './lib/fatal-startup-error.js';
 import { setScrubSecretSource } from './lib/secret-scrub.js';
+import type { ContributionProviderId } from './contribution/index.js';
 
 function requireEnv(name: string): string {
   const value = process.env[name];
@@ -367,6 +368,7 @@ export const config = {
    * gateway out from under a running show.
    */
   gatewayForgetMinOfflineSeconds: parsePositiveIntEnv('GATEWAY_FORGET_MIN_OFFLINE_SECONDS', 300),
+  contributionProvider: 'builtin' as ContributionProviderId,
   /**
    * MinIO / S3 object storage for VOD recordings (epic #5, issue #41).
    *
